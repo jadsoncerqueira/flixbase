@@ -1,52 +1,91 @@
-# FlixBase
+# 🎬 FlixBase
 
-FlixBase é uma plataforma em construção dedicada à exploração do mundo cinematográfico. Este projeto visa fornecer uma experiência envolvente para entusiastas de filmes, permitindo a busca, descoberta e interação em um vasto catálogo cinematográfico.
+<div align="center">
 
-**Demosntração do projeto:** https://flixbase.onrender.com/
+![React](https://img.shields.io/badge/React_18-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)
+![Vite](https://img.shields.io/badge/Vite-646CFF?style=for-the-badge&logo=vite&logoColor=white)
+![React Query](https://img.shields.io/badge/React_Query-FF4154?style=for-the-badge&logo=reactquery&logoColor=white)
+![Material UI](https://img.shields.io/badge/Material_UI-007FFF?style=for-the-badge&logo=mui&logoColor=white)
+![React Router](https://img.shields.io/badge/React_Router-CA4245?style=for-the-badge&logo=react-router&logoColor=white)
 
-## Tecnologias Utilizadas:
+**Aplicação web SPA para explorar, buscar e descobrir filmes consumindo a API oficial do The Movie Database (TMDb).**
 
-- **React:** Uma biblioteca JavaScript para construir interfaces de usuário.
-- **Vite:** Um construtor de aplicativos web extremamente rápido e simples para o ecossistema JavaScript.
-- **API do The Movie Database (TMDb):** Utilizamos a [API do TMDb](https://www.themoviedb.org/documentation/api) para obter informações detalhadas sobre filmes.
-- **React Query:** Uma biblioteca para React que simplifica e otimiza a gestão de estado e a busca de dados, facilitando a integração de dados assíncronos em aplicações React de forma eficiente.
-- **Material Ui:** Uma biblioteca de componentes de interface de usuário (UI) para React baseada no design system "Material Design" do Google, facilitando o desenvolvimento de interfaces atraentes e consistentes.s.
-- **React-router-dom:** Uma biblioteca no ecossistema do React que facilita a navegação e o roteamento em aplicações web single-page (SPA).
-- **React Context:** Uma feature que permite compartilhar dados entre componentes sem a necessidade de passá-los manualmente através das propriedades..
+👉 **[Ver demonstração ao vivo](https://flixbase.onrender.com/)**
 
+</div>
 
-## Recursos Principais:
+---
 
-### 1. Exploração de Filmes
-   - **Catálogo Extensivo:** Navegue por uma ampla variedade de filmes, desde clássicos até os lançamentos mais recentes.
-   - **Filtragem:** Encontre filmes por nome.
+## 📌 Sobre o Projeto
 
-### 2. Detalhes Abrangentes
-   - **Informações Detalhadas:** Descubra detalhes cruciais sobre cada filme.
-   - **Classificações:** Visualize classificações.
+O **FlixBase** é um catálogo interativo de filmes construído com **React** e **Vite**, focado em fluidez de navegação, gerenciamento eficiente de cache assíncrono com **React Query** e feedback visual com **Skeleton Loading** do **Material UI**.
 
+---
 
+## ✨ Funcionalidades
 
-## Contribuição
-Contribuições são bem-vindas! Se você deseja melhorar a plataforma, corrigir bugs ou adicionar novos recursos, sinta-se à vontade para enviar um pull request.
+- **Vitrines dinâmicas na página inicial:** exibição de filmes **Populares**, **Mais Votados** e **Novidades** em português (`pt-BR`).
+- **Navegação por categorias com paginação:** exploração paginada utilizando componentes customizados do Material UI.
+- **Busca por título:** pesquisa direta no catálogo do TMDb com gerenciamento de estado via Context API.
+- **Página de detalhes:** consulta completa de sinopse, avaliações e informações de cada filme.
+- **Skeleton Loading:** carregamento progressivo para melhorar a experiência do usuário durante requisições.
 
-## Como Começar
-1. Clone o repositório: `git clone https://github.com/jadsoncerqueira/flixbase.git`
-2. Instale as dependências: `npm install`
-3. Crie uma conta no [TMDb](https://www.themoviedb.org/documentation/api) e gere sua chave da api.
-4. Renomeie o arquivo `.env.example` para `.env`
-5. O conteudo do aquivo vai está assim:
-```
-VITE_API_KEY=api_key=SUA_CHAVE
-VITE_API=https://api.themoviedb.org/3/movie/
-VITE_SEARCH=https://api.themoviedb.org/3/searc/movie/
-VITE_IMAGE=https://image.tmdb.org/t/p/
-VITE_API_SEARCH=https://api.themoviedb.org/3/search/movie
-```
-7. Apague o texto `SUA_CHAVE`e adicione sua chave da api, e pronto.
-8. Execute o aplicativo: `npm run dev`
+---
 
+## 🛠️ Tecnologias Utilizadas
 
+- **React 18** e **Vite 5**
+- **React Query** para cache e gerenciamento de requisições assíncronas
+- **Material UI (MUI)** para paginação, ícones e estados de carregamento (Skeleton)
+- **React Router DOM v6** para roteamento SPA
+- **Context API** para estado compartilhado de busca
+- **TMDb API** como fonte de dados cinematográficos
 
-Junte-se à comunidade FlixBase e embarque em uma jornada cinematográfica emocionante!
+---
 
+## ⚙️ Como Executar Localmente
+
+### Pré-requisitos
+- Node.js 18+ e npm
+- Uma chave de API gratuita do [TMDb](https://www.themoviedb.org/documentation/api)
+
+### Passo a passo
+
+1. Clone o repositório:
+   ```bash
+   git clone https://github.com/jadsoncerqueira/flixbase.git
+   cd flixbase
+   ```
+
+2. Instale as dependências:
+   ```bash
+   npm install
+   ```
+
+3. Crie um arquivo `.env` na raiz do projeto (você pode copiar o `.env.example`) e preencha sua chave do TMDb:
+   ```env
+   VITE_API_KEY=api_key=SUA_CHAVE_AQUI
+   VITE_API=https://api.themoviedb.org/3/movie/
+   VITE_SEARCH=https://api.themoviedb.org/3/search/movie/
+   VITE_IMAGE=https://image.tmdb.org/t/p/
+   VITE_API_SEARCH=https://api.themoviedb.org/3/search/movie
+   ```
+
+4. Inicie o servidor de desenvolvimento:
+   ```bash
+   npm run dev
+   ```
+
+5. Para gerar o build de produção:
+   ```bash
+   npm run build
+   ```
+
+---
+
+## 👤 Autor
+
+Desenvolvido por **Jadson Cerqueira**
+
+- LinkedIn: [linkedin.com/in/jadsoncerqueira](https://www.linkedin.com/in/jadsoncerqueira/)
+- GitHub: [github.com/jadsoncerqueira](https://github.com/jadsoncerqueira)
