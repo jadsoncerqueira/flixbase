@@ -1,44 +1,16 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { useQuery } from "react-query";
+import { useQuery, useQueryClient } from "react-query";
 import { useNavigate } from "react-router-dom";
-import { Pagination, Skeleton, createTheme } from "@mui/material";
-import { ThemeProvider } from "@emotion/react";
-import ChevronLeftRoundedIcon from "@mui/icons-material/ChevronLeftRounded";
-import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
-import ArrowForwardRoundedIcon from "@mui/icons-material/ArrowForwardRounded";
-import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
 import MovieCard from "./movieCard";
+import Pagination from "./Pagination";
 import { fetchCategoryMovies } from "../services/tmdb";
-
-// eslint-disable-next-line react-refresh/only-export-components
-export const paginationTheme = createTheme({
-  palette: {
-    mode: "dark",
-    primary: {
-      main: "#e52e3d",
-    },
-  },
-  components: {
-    MuiPaginationItem: {
-      styleOverrides: {
-        root: {
-          color: "#a1a1aa",
-          borderColor: "rgba(255,255,255,0.12)",
-          "&.Mui-selected": {
-            backgroundColor: "#e52e3d",
-            color: "#ffffff",
-            fontWeight: 700,
-          },
-          "&:hover": {
-            backgroundColor: "rgba(255,255,255,0.08)",
-            color: "#ffffff",
-          },
-        },
-      },
-    },
-  },
-});
+import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+} from "./Icons";
 
 const CATEGORY_META = {
   popular: {
@@ -58,36 +30,55 @@ const CATEGORY_META = {
 export default function Movies({ info }) {
   const { tag, quantidade, layout = "rail" } = info;
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const railRef = useRef(null);
   const [page, setPage] = useState(1);
+
+  const isRail = layout === "rail";
 
   useEffect(() => {
     setPage(1);
   }, [tag]);
 
   useEffect(() => {
-    if (layout === "grid") {
+    if (!isRail) {
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
-  }, [page, layout]);
+  }, [page, isRail]);
 
   const { data, error, isLoading } = useQuery(
     [tag, page],
-    () => fetchCategoryMovies(tag, page),
+    ({ signal }) => fetchCategoryMovies(tag, page, signal),
     { keepPreviousData: true }
   );
 
-  const meta = CATEGORY_META[tag] || { title: tag, sub: "" };
-  const isRail = layout === "rail";
+  const totalPages = Math.min(500, data?.total_pages || 1);
 
-  const scrollRail = (direction) => {
+  // Prefetch next page in background for zero-wait pagination
+  useEffect(() => {
+    if (!isRail && page < totalPages) {
+      const nextPage = page + 1;
+      queryClient.prefetchQuery([tag, nextPage], ({ signal }) =>
+        fetchCategoryMovies(tag, nextPage, signal)
+      );
+    }
+  }, [isRail, page, totalPages, tag, queryClient]);
+
+  const results = useMemo(() => {
+    const list = data?.results || [];
+    return list.length > quantidade ? list.slice(0, quantidade) : list;
+  }, [data?.results, quantidade]);
+
+  const scrollRail = useCallback((direction) => {
     if (!railRef.current) return;
     const distance = Math.max(320, railRef.current.clientWidth * 0.78);
     railRef.current.scrollBy({
       left: direction * distance,
       behavior: "smooth",
     });
-  };
+  }, []);
+
+  const meta = CATEGORY_META[tag] || { title: tag, sub: "" };
 
   if (error) {
     return (
@@ -100,15 +91,10 @@ export default function Movies({ info }) {
     );
   }
 
-  const results = (data?.results || [])
-    .filter((movie) => Boolean(movie.poster_path))
-    .slice(0, quantidade);
-
-  const totalPages = Math.min(500, data?.total_pages || 1);
-  const skeletons = Array.from({ length: isRail ? 8 : 14 });
+  const skeletonCount = isRail ? 8 : 14;
 
   return (
-    <section className="fb-container">
+    <section className={`fb-container${isRail ? " fb-row-section" : ""}`}>
       {isRail ? (
         <div className="fb-section-head">
           <div className="fb-section-title-group">
@@ -123,7 +109,7 @@ export default function Movies({ info }) {
               onClick={() => scrollRail(-1)}
               aria-label={`Rolar ${meta.title} para a esquerda`}
             >
-              <ChevronLeftRoundedIcon fontSize="small" />
+              <ChevronLeftIcon size={17} />
             </button>
             <button
               type="button"
@@ -131,7 +117,7 @@ export default function Movies({ info }) {
               onClick={() => scrollRail(1)}
               aria-label={`Rolar ${meta.title} para a direita`}
             >
-              <ChevronRightRoundedIcon fontSize="small" />
+              <ChevronRightIcon size={17} />
             </button>
             <button
               type="button"
@@ -139,7 +125,7 @@ export default function Movies({ info }) {
               onClick={() => navigate(`/categoria/${tag}`)}
             >
               Ver todos
-              <ArrowForwardRoundedIcon sx={{ fontSize: 16 }} />
+              <ArrowRightIcon size={15} />
             </button>
           </div>
         </div>
@@ -154,32 +140,18 @@ export default function Movies({ info }) {
             className="fb-back-btn"
             onClick={() => navigate("/")}
           >
-            <ArrowBackRoundedIcon sx={{ fontSize: 17 }} />
+            <ArrowLeftIcon size={16} />
             Voltar ao início
           </button>
         </div>
       )}
 
       {isLoading ? (
-        <div className={isRail ? "fb-rail" : "fb-grid"}>
-          {skeletons.map((_, i) => (
+        <div className={isRail ? "fb-rail" : "fb-grid"} aria-busy="true">
+          {Array.from({ length: skeletonCount }).map((_, i) => (
             <div key={i}>
-              <Skeleton
-                variant="rounded"
-                sx={{
-                  bgcolor: "rgba(255,255,255,0.07)",
-                  width: "100%",
-                  aspectRatio: "2 / 3",
-                  height: "auto",
-                  borderRadius: "10px",
-                  mb: 1,
-                }}
-              />
-              <Skeleton
-                variant="text"
-                width="80%"
-                sx={{ bgcolor: "rgba(255,255,255,0.06)" }}
-              />
+              <div className="fb-skeleton fb-skeleton-poster" />
+              <div className="fb-skeleton fb-skeleton-line" />
             </div>
           ))}
         </div>
@@ -191,18 +163,8 @@ export default function Movies({ info }) {
         </div>
       )}
 
-      {!isRail && !isLoading && totalPages > 1 && (
-        <div className="fb-pagination">
-          <ThemeProvider theme={paginationTheme}>
-            <Pagination
-              count={totalPages}
-              page={page}
-              onChange={(_e, value) => setPage(value)}
-              variant="outlined"
-              shape="rounded"
-            />
-          </ThemeProvider>
-        </div>
+      {!isRail && !isLoading && (
+        <Pagination page={page} totalPages={totalPages} onChange={setPage} />
       )}
     </section>
   );

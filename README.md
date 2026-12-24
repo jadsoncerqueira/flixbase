@@ -5,10 +5,9 @@
 ![React](https://img.shields.io/badge/React_18-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)
 ![Vite](https://img.shields.io/badge/Vite-646CFF?style=for-the-badge&logo=vite&logoColor=white)
 ![React Query](https://img.shields.io/badge/React_Query-FF4154?style=for-the-badge&logo=reactquery&logoColor=white)
-![Material UI](https://img.shields.io/badge/Material_UI-007FFF?style=for-the-badge&logo=mui&logoColor=white)
 ![React Router](https://img.shields.io/badge/React_Router-CA4245?style=for-the-badge&logo=react-router&logoColor=white)
 
-**Aplicação web SPA para explorar, buscar e descobrir filmes consumindo a API oficial do The Movie Database (TMDb).**
+**Catálogo cinematográfico SPA em React e Vite para explorar, buscar e descobrir filmes consumindo a API oficial do The Movie Database (TMDb).**
 
 👉 **[Ver demonstração ao vivo](https://flixbase.onrender.com/)**
 
@@ -18,27 +17,27 @@
 
 ## 📌 Sobre o Projeto
 
-O **FlixBase** é um catálogo interativo de filmes construído com **React** e **Vite**, focado em fluidez de navegação, gerenciamento eficiente de cache assíncrono com **React Query** e feedback visual com **Skeleton Loading** do **Material UI**.
+O **FlixBase** é uma aplicação web de filmes focada em estética cinematográfica limpa e alto desempenho. A arquitetura elimina dependências pesadas de runtime, agrega requisições do TMDb em chamadas únicas, aplica code splitting por rota e carrega trailers sob demanda.
 
 ---
 
-## ✨ Funcionalidades
+## ✨ Funcionalidades e Otimizações
 
-- **Vitrines dinâmicas na página inicial:** exibição de filmes **Populares**, **Mais Votados** e **Novidades** em português (`pt-BR`).
-- **Navegação por categorias com paginação:** exploração paginada utilizando componentes customizados do Material UI.
-- **Busca por título:** pesquisa direta no catálogo do TMDb com gerenciamento de estado via Context API.
-- **Página de detalhes:** consulta completa de sinopse, avaliações e informações de cada filme.
-- **Skeleton Loading:** carregamento progressivo para melhorar a experiência do usuário durante requisições.
+- **Hero cinematográfico em destaque:** rotação dos principais títulos populares com `srcSet` responsivo e `fetchPriority="high"` para LCP rápido.
+- **Vitrines e categorias paginadas:** carrosséis horizontais na página inicial (`Populares`, `Mais Votados`, `Em Breve`) e grade responsiva com paginação otimizada e prefetch automático da próxima página.
+- **Página de detalhes em 1 requisição:** uso de `append_to_response=videos,recommendations` no TMDb para carregar detalhes, trailer e filmes recomendados em um único round-trip HTTP.
+- **Lite YouTube Facade:** trailer exibido inicialmente como miniatura leve, carregando o player do YouTube (`youtube-nocookie`) apenas ao clicar em reproduzir.
+- **Busca com debounce e cancelamento (`AbortController`):** pesquisa em tempo real sem requisições obsoletas e com Context API dividido para evitar re-renders nos cards.
+- **Prefetch ao passar o mouse:** pré-carregamento inteligente de detalhes e categorias para navegação quase instantânea.
 
 ---
 
 ## 🛠️ Tecnologias Utilizadas
 
-- **React 18** e **Vite 5**
-- **React Query** para cache e gerenciamento de requisições assíncronas
-- **Material UI (MUI)** para paginação, ícones e estados de carregamento (Skeleton)
+- **React 18** e **Vite 5** (com `React.lazy`, `Suspense` e `manualChunks`)
+- **React Query** para cache, deduplicação e prefetching assíncrono
 - **React Router DOM v6** para roteamento SPA
-- **Context API** para estado compartilhado de busca
+- **CSS3 moderno** com Skeleton Loading puro em GPU e `content-visibility: auto`
 - **TMDb API** como fonte de dados cinematográficos
 
 ---
@@ -62,7 +61,7 @@ O **FlixBase** é um catálogo interativo de filmes construído com **React** e 
    npm install
    ```
 
-3. Crie um arquivo `.env` na raiz do projeto (você pode copiar o `.env.example`) e preencha sua chave do TMDb:
+3. Crie um arquivo `.env` na raiz do projeto (baseado no `.env.example`) e preencha sua chave do TMDb:
    ```env
    VITE_API_KEY=api_key=SUA_CHAVE_AQUI
    VITE_API=https://api.themoviedb.org/3/movie/

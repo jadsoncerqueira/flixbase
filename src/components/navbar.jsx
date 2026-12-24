@@ -1,28 +1,38 @@
-import { useContext, useEffect, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
+import { useQueryClient } from "react-query";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import SearchIcon from "@mui/icons-material/Search";
-import CloseIcon from "@mui/icons-material/Close";
-import MenuIcon from "@mui/icons-material/Menu";
 import logoFlix from "../assets/flixbase_logo.png";
-import { querySearchContext } from "../Context";
+import { QuerySetterContext, QueryValueContext } from "../Context";
+import { fetchCategoryMovies, isApiConfigured } from "../services/tmdb";
+import { CloseIcon, MenuIcon, SearchIcon } from "./Icons";
 
 const NAV_ITEMS = [
-  { title: "Início", to: "/", match: "/" },
-  { title: "Populares", to: "/categoria/popular", match: "/categoria/popular" },
-  { title: "Mais Votados", to: "/categoria/top_rated", match: "/categoria/top_rated" },
-  { title: "Em Breve", to: "/categoria/upcoming", match: "/categoria/upcoming" },
+  { title: "Início", to: "/", tag: null },
+  { title: "Populares", to: "/categoria/popular", tag: "popular" },
+  { title: "Mais Votados", to: "/categoria/top_rated", tag: "top_rated" },
+  { title: "Em Breve", to: "/categoria/upcoming", tag: "upcoming" },
 ];
 
 export default function NavBar() {
   const navigate = useNavigate();
   const location = useLocation();
+  const queryClient = useQueryClient();
   const inputRef = useRef(null);
-  const { query, setQuery } = useContext(querySearchContext);
+  const query = useContext(QueryValueContext);
+  const setQuery = useContext(QuerySetterContext);
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 18);
+    let ticking = false;
+    const onScroll = () => {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(() => {
+        setScrolled(window.scrollY > 18);
+        ticking = false;
+      });
+    };
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
@@ -50,6 +60,16 @@ export default function NavBar() {
     setMobileOpen(false);
   }, [location.pathname]);
 
+  const prefetchCategory = useCallback(
+    (tag) => {
+      if (!tag || !isApiConfigured()) return;
+      queryClient.prefetchQuery([tag, 1], ({ signal }) =>
+        fetchCategoryMovies(tag, 1, signal)
+      );
+    },
+    [queryClient]
+  );
+
   const handleSearchChange = (e) => {
     const next = e.target.value;
     setQuery(next);
@@ -68,7 +88,7 @@ export default function NavBar() {
   return (
     <header className={`fb-nav${scrolled ? " scrolled" : ""}`}>
       <div className="fb-container fb-nav-inner">
-        <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+        <div className="fb-nav-brand-group">
           <button
             type="button"
             className="fb-menu-btn"
@@ -76,12 +96,12 @@ export default function NavBar() {
             aria-label={mobileOpen ? "Fechar menu" : "Abrir menu"}
             aria-expanded={mobileOpen}
           >
-            {mobileOpen ? <CloseIcon fontSize="small" /> : <MenuIcon fontSize="small" />}
+            {mobileOpen ? <CloseIcon size={19} /> : <MenuIcon size={20} />}
           </button>
 
           <Link to="/" className="fb-brand" aria-label="Flixbase, ir para o início">
             <span className="fb-brand-icon" aria-hidden="true">
-              <img src={logoFlix} alt="" />
+              <img src={logoFlix} alt="" width="20" height="20" />
             </span>
             <span className="fb-brand-text">
               <span>Flix</span>base
@@ -92,11 +112,13 @@ export default function NavBar() {
         <nav aria-label="Navegação principal">
           <ul className="fb-nav-links">
             {NAV_ITEMS.map((item) => {
-              const isActive = location.pathname === item.match;
+              const isActive = location.pathname === item.to;
               return (
                 <li key={item.to}>
                   <Link
                     to={item.to}
+                    onMouseEnter={() => prefetchCategory(item.tag)}
+                    onFocus={() => prefetchCategory(item.tag)}
                     className={`fb-nav-link${isActive ? " active" : ""}`}
                   >
                     {item.title}
@@ -110,13 +132,13 @@ export default function NavBar() {
         <div className="fb-nav-right">
           <form className="fb-search-box" onSubmit={handleSubmit} role="search">
             <span className="fb-search-icon" aria-hidden="true">
-              <SearchIcon sx={{ fontSize: 18 }} />
+              <SearchIcon size={16} />
             </span>
             <input
               ref={inputRef}
-              type="text"
+              type="search"
               className="fb-search-input"
-              placeholder="Buscar filmes..."
+              placeholder="Buscar filmes... (/)"
               aria-label="Buscar filmes"
               value={query}
               onFocus={() => {
@@ -133,7 +155,7 @@ export default function NavBar() {
                 onClick={() => setQuery("")}
                 aria-label="Limpar busca"
               >
-                <CloseIcon sx={{ fontSize: 16 }} />
+                <CloseIcon size={15} />
               </button>
             )}
           </form>
@@ -144,7 +166,7 @@ export default function NavBar() {
         <nav className="fb-mobile-drawer" aria-label="Menu móvel">
           <ul className="fb-mobile-list">
             {NAV_ITEMS.map((item) => {
-              const isActive = location.pathname === item.match;
+              const isActive = location.pathname === item.to;
               return (
                 <li key={item.to}>
                   <Link

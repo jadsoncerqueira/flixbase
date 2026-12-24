@@ -1,18 +1,26 @@
 import { useNavigate, useParams } from "react-router-dom";
 import { useQuery } from "react-query";
-import { Skeleton } from "@mui/material";
-import StarRoundedIcon from "@mui/icons-material/StarRounded";
-import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
-import AccessTimeRoundedIcon from "@mui/icons-material/AccessTimeRounded";
-import CalendarTodayRoundedIcon from "@mui/icons-material/CalendarTodayRounded";
 import placeholderImage from "../assets/placeholder.png";
 import MovieCard from "../components/movieCard";
+import LiteYouTube from "../components/LiteYouTube";
 import {
-  fetchMovieDetail,
-  fetchMovieRecommendations,
-  fetchMovieTrailer,
+  ArrowLeftIcon,
+  CalendarIcon,
+  ClockIcon,
+  StarIcon,
+} from "../components/Icons";
+import {
+  fetchMovieBundle,
+  getBackdropSrcSet,
   getImageUrl,
+  getPosterSrcSet,
 } from "../services/tmdb";
+
+const currencyFormatter = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  maximumFractionDigits: 0,
+});
 
 function formatRuntime(minutes) {
   if (!minutes || minutes <= 0) return "Não informado";
@@ -23,11 +31,7 @@ function formatRuntime(minutes) {
 
 function formatMoney(value) {
   if (!value || value <= 0) return "Não informado";
-  return value.toLocaleString("en-US", {
-    style: "currency",
-    currency: "USD",
-    maximumFractionDigits: 0,
-  });
+  return currencyFormatter.format(value);
 }
 
 function formatDate(dateStr) {
@@ -41,52 +45,20 @@ export default function MovieDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
 
-  const { data, error, isLoading } = useQuery(["movie", id], () =>
-    fetchMovieDetail(id)
-  );
-
-  const { data: videoKey } = useQuery(["movie-trailer", id], () =>
-    fetchMovieTrailer(id)
-  );
-
-  const { data: recommendations = [] } = useQuery(
-    ["movie-recommendations", id],
-    () => fetchMovieRecommendations(id)
+  // Single HTTP request returns details + videos + recommendations!
+  const { data, error, isLoading } = useQuery(["movie-bundle", id], ({ signal }) =>
+    fetchMovieBundle(id, signal)
   );
 
   if (isLoading) {
     return (
-      <div className="fb-container fb-page-offset">
+      <div className="fb-container fb-page-offset" aria-busy="true">
         <div className="fb-detail-layout">
-          <Skeleton
-            variant="rounded"
-            sx={{
-              bgcolor: "rgba(255,255,255,0.07)",
-              width: "100%",
-              aspectRatio: "2 / 3",
-              height: "auto",
-              borderRadius: "14px",
-            }}
-          />
+          <div className="fb-skeleton fb-skeleton-poster" />
           <div>
-            <Skeleton
-              variant="text"
-              width="60%"
-              height={54}
-              sx={{ bgcolor: "rgba(255,255,255,0.08)", mb: 1 }}
-            />
-            <Skeleton
-              variant="text"
-              width="35%"
-              height={28}
-              sx={{ bgcolor: "rgba(255,255,255,0.06)", mb: 3 }}
-            />
-            <Skeleton
-              variant="rounded"
-              width="100%"
-              height={120}
-              sx={{ bgcolor: "rgba(255,255,255,0.06)" }}
-            />
+            <div className="fb-skeleton" style={{ width: "62%", height: 48, marginBottom: 14 }} />
+            <div className="fb-skeleton" style={{ width: "36%", height: 24, marginBottom: 24 }} />
+            <div className="fb-skeleton" style={{ width: "100%", height: 112 }} />
           </div>
         </div>
       </div>
@@ -120,20 +92,30 @@ export default function MovieDetail() {
     release_date,
     original_title,
     genres = [],
+    trailerKey = "",
+    similarMovies = [],
   } = data;
 
   const backdropUrl = getImageUrl(backdrop_path, "w1280");
+  const backdropSrcSet = getBackdropSrcSet(backdrop_path);
   const posterUrl = getImageUrl(poster_path, "w500") || placeholderImage;
+  const posterSrcSet = getPosterSrcSet(poster_path);
   const year = release_date ? release_date.slice(0, 4) : "";
-  const similarMovies = recommendations.filter((m) => m.poster_path).slice(0, 10);
 
   return (
     <article>
       <section className="fb-detail-hero">
         {backdropUrl && (
-          <div
-            className="fb-detail-bg"
-            style={{ backgroundImage: `url(${backdropUrl})` }}
+          <img
+            src={backdropUrl}
+            srcSet={backdropSrcSet}
+            sizes="100vw"
+            alt=""
+            className="fb-detail-bg-img"
+            loading="eager"
+            decoding="async"
+            // eslint-disable-next-line react/no-unknown-property
+            fetchpriority="high"
           />
         )}
         <div className="fb-detail-scrim" aria-hidden="true" />
@@ -145,7 +127,7 @@ export default function MovieDetail() {
               className="fb-back-btn"
               onClick={() => navigate(-1)}
             >
-              <ArrowBackRoundedIcon sx={{ fontSize: 17 }} />
+              <ArrowLeftIcon size={16} />
               Voltar
             </button>
           </div>
@@ -154,8 +136,15 @@ export default function MovieDetail() {
             <div className="fb-detail-poster">
               <img
                 src={posterUrl}
+                srcSet={posterSrcSet}
+                sizes="(max-width: 680px) 220px, 270px"
+                width="342"
+                height="513"
                 alt={title}
+                loading="eager"
+                decoding="async"
                 onError={(e) => {
+                  e.currentTarget.srcSet = "";
                   e.currentTarget.src = placeholderImage;
                 }}
               />
@@ -169,25 +158,25 @@ export default function MovieDetail() {
 
               <div className="fb-detail-stats">
                 <span className="fb-stat-pill">
-                  <StarRoundedIcon sx={{ color: "#f0b429", fontSize: 18 }} />
+                  <StarIcon size={16} />
                   {Number(vote_average || 0).toFixed(1)}
                   {vote_count > 0 && (
-                    <span style={{ color: "#a1a1aa", fontWeight: 400 }}>
+                    <span className="fb-vote-count">
                       ({vote_count.toLocaleString("pt-BR")})
                     </span>
                   )}
                 </span>
 
                 {year && (
-                  <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                    <CalendarTodayRoundedIcon sx={{ fontSize: 15 }} />
+                  <span className="fb-meta-inline">
+                    <CalendarIcon size={15} />
                     {year}
                   </span>
                 )}
 
                 {runtime > 0 && (
-                  <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                    <AccessTimeRoundedIcon sx={{ fontSize: 16 }} />
+                  <span className="fb-meta-inline">
+                    <ClockIcon size={15} />
                     {formatRuntime(runtime)}
                   </span>
                 )}
@@ -228,26 +217,19 @@ export default function MovieDetail() {
       </section>
 
       <div className="fb-container fb-detail-body">
-        {videoKey && (
+        {trailerKey && (
           <section>
             <div className="fb-section-head">
               <div className="fb-section-title-group">
                 <h2 className="fb-section-title">Trailer oficial</h2>
               </div>
             </div>
-            <div className="fb-trailer-frame">
-              <iframe
-                src={`https://www.youtube.com/embed/${videoKey}?controls=1&rel=0`}
-                title={`Trailer de ${title}`}
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowFullScreen
-              />
-            </div>
+            <LiteYouTube key={trailerKey} videoKey={trailerKey} title={title} />
           </section>
         )}
 
         {similarMovies.length > 0 && (
-          <section>
+          <section className="fb-row-section">
             <div className="fb-section-head">
               <div className="fb-section-title-group">
                 <h2 className="fb-section-title">Você também pode gostar</h2>
