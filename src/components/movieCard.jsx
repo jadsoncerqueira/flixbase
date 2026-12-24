@@ -1,44 +1,58 @@
-import StarIcon from "@mui/icons-material/Star";
-import placeholderImage from "../assets/placeholder.png";
-import "./movieCard.css";
-import { useNavigate } from "react-router-dom";
-
-import { querySearchContext } from "../Context";
 import { useContext } from "react";
+import PropTypes from "prop-types";
+import { useNavigate } from "react-router-dom";
+import StarRoundedIcon from "@mui/icons-material/StarRounded";
+import placeholderImage from "../assets/placeholder.png";
+import { querySearchContext } from "../Context";
+import { getImageUrl } from "../services/tmdb";
 
-const apiImg = import.meta.env.VITE_IMAGE;
-
-export default function MovieCard(movie) {
+export default function MovieCard({ movie }) {
   const navigate = useNavigate();
-
   const { setQuery } = useContext(querySearchContext);
 
-  const { poster_path, vote_average, id } = movie.movie;
+  const { poster_path, vote_average, id, title, release_date } = movie;
+  const posterUrl = getImageUrl(poster_path, "w500") || placeholderImage;
+  const year = release_date ? release_date.slice(0, 4) : "";
+  const score = typeof vote_average === "number" ? vote_average.toFixed(1) : "0.0";
+
   return (
-    <div className="card-div">
-      <button
-        onClick={() => {
-          setQuery("");
-          navigate(`/movie/detalhes/${id}`);
-        }}
-        className="btn-movie"
-      >
-        <div className="pont">
-          {" "}
-          <StarIcon sx={{ color: "#ffb700", width: "17px" }} />{" "}
-          {vote_average.toFixed(1)}
-        </div>
+    <button
+      type="button"
+      className="fb-card"
+      onClick={() => {
+        setQuery("");
+        navigate(`/movie/detalhes/${id}`);
+      }}
+      aria-label={`Ver detalhes de ${title}`}
+    >
+      <div className="fb-poster-wrap">
         <img
-          className="img-movie"
-          data-src={`${apiImg}w185${poster_path}`}
-          src={placeholderImage}
-          onLoad={({ target }) => {
-            const dataImage = target.getAttribute("data-src");
-            target.setAttribute("src", dataImage);
+          className="fb-poster-img"
+          src={posterUrl}
+          alt={title}
+          loading="lazy"
+          onError={(e) => {
+            e.currentTarget.src = placeholderImage;
           }}
-          alt=""
         />
-      </button>
-    </div>
+        <span className="fb-poster-badge" aria-label={`Nota ${score}`}>
+          <StarRoundedIcon sx={{ color: "#f0b429", fontSize: 15 }} />
+          {score}
+        </span>
+      </div>
+
+      <span className="fb-card-title">{title}</span>
+      {year && <span className="fb-card-year">{year}</span>}
+    </button>
   );
 }
+
+MovieCard.propTypes = {
+  movie: PropTypes.shape({
+    id: PropTypes.number.isRequired,
+    title: PropTypes.string,
+    poster_path: PropTypes.string,
+    vote_average: PropTypes.number,
+    release_date: PropTypes.string,
+  }).isRequired,
+};
