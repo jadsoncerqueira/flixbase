@@ -1,160 +1,142 @@
-import { QueryClient, QueryClientProvider, useQuery } from "react-query";
 import { useContext, useEffect, useState } from "react";
-import { Pagination, Skeleton } from "@mui/material";
+import { useQuery } from "react-query";
 import { useNavigate } from "react-router-dom";
-import MovieCard from "../components/movieCard";
+import { Pagination, Skeleton } from "@mui/material";
 import { ThemeProvider } from "@emotion/react";
-import { theme } from "../components/movies";
+import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
+import MovieCard from "../components/movieCard";
+import { paginationTheme } from "../components/movies";
 import { querySearchContext } from "../Context";
-import ArrowBackIcon from "@mui/icons-material/ArrowBack";
-import "./movieSearch.css";
-
-const apiSearch = import.meta.env.VITE_API_SEARCH;
-const apiKey = import.meta.env.VITE_API_KEY;
+import { searchMovies } from "../services/tmdb";
 
 export default function MovieSearch() {
-  return (
-    <QueryClientProvider client={new QueryClient()}>
-      <Body />
-    </QueryClientProvider>
-  );
-}
-
-function Body() {
   const { query, setQuery } = useContext(querySearchContext);
+  const navigate = useNavigate();
+  const [debouncedQuery, setDebouncedQuery] = useState(query);
   const [page, setPage] = useState(1);
 
-  const CustomPagination = (props) => {
-    // eslint-disable-next-line react/prop-types
-    const aux = props.props.total_pages > 500 ? 500 : props.props.total_pages;
-    return (
-      <ThemeProvider theme={theme}>
-        <Pagination
-          count={aux}
-          defaultPage={page}
-          page={page}
-          onChange={({ target }) => setPage(Number(target.innerText))}
-          color="secondary"
-          shape="rounded"
-        />
-      </ThemeProvider>
-    );
-  };
-
   useEffect(() => {
-    setPage(1);
-    window.scroll({
-      top: 0,
-      behavior: "smooth",
-    });
+    const timer = setTimeout(() => {
+      setDebouncedQuery(query);
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
   }, [query]);
 
-  const fetchMovies = async (query, page) => {
-    const aux = query === "" ? "a" : query;
-    const res = await fetch(
-      `${apiSearch}?query=${aux}&${apiKey}&language=pt-BR&page=${page}`
-    );
-    return res.json();
-  };
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, [page, debouncedQuery]);
 
   const { data, error, isLoading } = useQuery(
-    [`${query}-${page}`, query, page],
-    () => fetchMovies(query, page)
+    ["search", debouncedQuery, page],
+    () => searchMovies(debouncedQuery, page),
+    { keepPreviousData: true }
   );
 
-  const quantidade = 20;
-  const navigate = useNavigate();
-
-  if (isLoading) return <div>Carregando...</div>;
-  if (error) return <div>Erro</div>;
-
-  const array = new Array(quantidade).fill("valor");
+  const results = (data?.results || []).filter((movie) => Boolean(movie.poster_path));
+  const totalPages = Math.min(500, data?.total_pages || 1);
+  const totalResults = data?.total_results || 0;
 
   return (
-    <section className="section-search">
-      <div className="header-tops">
-        <h3 style={{ fontWeight: "400", marginBottom: 15, marginTop: 15 }}>
-          {isLoading ? (
-            <Skeleton
-              sx={{ bgcolor: "grey.900", borderRadius: "10px" }}
-              variant="rectangular"
-              width={140}
-              height={30}
-            />
-          ) : (
-            <div className="div-arrow">
-              <button
-                onClick={() => {
-                  setQuery("");
-                  history.back();
-                }}
-              >
-                <ArrowBackIcon />
-                voltar
-              </button>
-              <p>
-                Resultados de busca:{" "}
-                <span style={{ color: "#2896fc" }}>{query}</span>
-              </p>
-            </div>
-          )}
-        </h3>
-        {quantidade <= 8 && isLoading ? (
-          <Skeleton
-            sx={{ bgcolor: "grey.900", borderRadius: "10px" }}
-            variant="rectangular"
-            width={100}
-            height={20}
-          />
-        ) : (
-          quantidade <= 8 && (
-            <button
-              className="btn-mais"
-              onClick={() => navigate("/categoria/popular")}
-            >
-              Ver mais
-            </button>
-          )
-        )}
+    <section className="fb-container fb-page-offset">
+      <div className="fb-page-header">
+        <div>
+          <h1 className="fb-page-title">
+            {debouncedQuery.trim() ? (
+              <>
+                Resultados para <span>&ldquo;{debouncedQuery.trim()}&rdquo;</span>
+              </>
+            ) : (
+              "Explorar catálogo"
+            )}
+          </h1>
+          <p className="fb-section-sub">
+            {isLoading
+              ? "Buscando títulos..."
+              : debouncedQuery.trim()
+                ? `${totalResults.toLocaleString("pt-BR")} títulos encontrados`
+                : "Digite no campo de busca acima para encontrar qualquer filme"}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          className="fb-back-btn"
+          onClick={() => {
+            setQuery("");
+            navigate("/");
+          }}
+        >
+          <ArrowBackRoundedIcon sx={{ fontSize: 17 }} />
+          Voltar ao início
+        </button>
       </div>
-      {isLoading ? (
-        <div className="movies">
-          {array.map((_j, i) => (
+
+      {error ? (
+        <div className="fb-state-box">
+          <h2>Erro ao realizar a busca</h2>
+          <p>{error.message || "Tente novamente em alguns instantes."}</p>
+        </div>
+      ) : isLoading ? (
+        <div className="fb-grid">
+          {Array.from({ length: 12 }).map((_, i) => (
             <div key={i}>
               <Skeleton
-                sx={{ bgcolor: "grey.900", borderRadius: "10px" }}
-                variant="rectangular"
-                width={140}
-                height={210}
+                variant="rounded"
+                sx={{
+                  bgcolor: "rgba(255,255,255,0.07)",
+                  width: "100%",
+                  aspectRatio: "2 / 3",
+                  height: "auto",
+                  borderRadius: "10px",
+                  mb: 1,
+                }}
               />
               <Skeleton
-                sx={{
-                  bgcolor: "grey.900",
-                  borderRadius: "10px",
-                  margin: "10px 0 13px 0",
-                }}
-                variant="rectangular"
-                width={120}
-                height={30}
+                variant="text"
+                width="75%"
+                sx={{ bgcolor: "rgba(255,255,255,0.06)" }}
               />
             </div>
           ))}
         </div>
+      ) : results.length === 0 ? (
+        <div className="fb-state-box">
+          <h2>Nenhum filme encontrado</h2>
+          <p>
+            Não encontramos resultados com pôster para &ldquo;{debouncedQuery.trim()}&rdquo;. Tente outro
+            título ou o nome original em inglês.
+          </p>
+          <button
+            type="button"
+            className="fb-btn fb-btn-ghost"
+            onClick={() => setQuery("")}
+          >
+            Limpar busca
+          </button>
+        </div>
       ) : (
-        <div className="movies">
-          {data.results
-            .filter((el, i) => i < quantidade && el.poster_path !== null)
-            .map((movie, index) => (
-              <MovieCard key={index} movie={movie} />
+        <>
+          <div className="fb-grid">
+            {results.map((movie) => (
+              <MovieCard key={movie.id} movie={movie} />
             ))}
-        </div>
-      )}
-      {!isLoading && quantidade > 8 ? (
-        <div className="paginacao">
-          <CustomPagination props={data} />
-        </div>
-      ) : (
-        ""
+          </div>
+
+          {totalPages > 1 && (
+            <div className="fb-pagination">
+              <ThemeProvider theme={paginationTheme}>
+                <Pagination
+                  count={totalPages}
+                  page={page}
+                  onChange={(_e, value) => setPage(value)}
+                  variant="outlined"
+                  shape="rounded"
+                />
+              </ThemeProvider>
+            </div>
+          )}
+        </>
       )}
     </section>
   );
