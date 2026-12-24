@@ -13,7 +13,60 @@ export function getImageUrl(path, size = "w500") {
   return `${apiImg}${size}${path}`;
 }
 
-async function parseJson(res) {
+export function getPosterSrcSet(path) {
+  if (!path) return undefined;
+  return `${apiImg}w342${path} 342w, ${apiImg}w500${path} 500w`;
+}
+
+export function getBackdropSrcSet(path) {
+  if (!path) return undefined;
+  return `${apiImg}w780${path} 780w, ${apiImg}w1280${path} 1280w`;
+}
+
+// Single-pass O(N) deduplication & poster validation
+export function normalizeMovies(rawList = [], limit = Infinity) {
+  if (!Array.isArray(rawList) || rawList.length === 0) return [];
+  const seen = new Set();
+  const output = [];
+
+  for (let i = 0; i < rawList.length && output.length < limit; i += 1) {
+    const movie = rawList[i];
+    if (!movie || !movie.id || !movie.poster_path || seen.has(movie.id)) {
+      continue;
+    }
+    seen.add(movie.id);
+    output.push(movie);
+  }
+  return output;
+}
+
+// Single-pass O(N) trailer selector preferring PT-BR official YouTube trailers, then EN
+export function pickBestTrailerKey(videos = []) {
+  if (!Array.isArray(videos) || videos.length === 0) return "";
+  let bestKey = "";
+  let bestScore = -1;
+
+  for (let i = 0; i < videos.length; i += 1) {
+    const v = videos[i];
+    if (!v || v.site !== "YouTube" || !v.key) continue;
+
+    let score = 1;
+    if (v.type === "Trailer") score += 10;
+    else if (v.type === "Teaser") score += 4;
+    if (v.official) score += 3;
+    if (v.iso_639_1 === "pt") score += 6;
+    else if (v.iso_639_1 === "en") score += 2;
+
+    if (score > bestScore) {
+      bestScore = score;
+      bestKey = v.key;
+    }
+  }
+  return bestKey;
+}
+
+async function fetchJson(url, signal) {
+  const res = await fetch(url, { signal });
   const data = await res.json();
   if (!res.ok || data?.success === false) {
     throw new Error(data?.status_message || "Não foi possível carregar os filmes.");
@@ -21,54 +74,43 @@ async function parseJson(res) {
   return data;
 }
 
-export async function fetchCategoryMovies(tag, page = 1) {
-  const res = await fetch(
-    `${apiBase}${tag}?${apiKey}&language=pt-BR&page=${page}&include_video=true`
+export async function fetchCategoryMovies(tag, page = 1, signal) {
+  const data = await fetchJson(
+    `${apiBase}${tag}?${apiKey}&language=pt-BR&page=${page}&include_video=true`,
+    signal
   );
-  return parseJson(res);
+  return {
+    ...data,
+    results: normalizeMovies(data.results),
+  };
 }
 
-export async function fetchMovieDetail(id) {
-  const res = await fetch(`${apiBase}${id}?${apiKey}&language=pt-BR`);
-  return parseJson(res);
-}
-
-export async function fetchMovieTrailer(id) {
-  const resPt = await fetch(`${apiBase}${id}/videos?${apiKey}&language=pt-BR`);
-  const dataPt = await resPt.json();
-  const ptList = Array.isArray(dataPt?.results) ? dataPt.results : [];
-  const ptTrailer =
-    ptList.find((v) => v.site === "YouTube" && v.type === "Trailer") ||
-    ptList.find((v) => v.site === "YouTube");
-
-  if (ptTrailer?.key) return ptTrailer.key;
-
-  const resEn = await fetch(`${apiBase}${id}/videos?${apiKey}&language=en-US`);
-  const dataEn = await resEn.json();
-  const enList = Array.isArray(dataEn?.results) ? dataEn.results : [];
-  const enTrailer =
-    enList.find((v) => v.site === "YouTube" && v.type === "Trailer") ||
-    enList.find((v) => v.site === "YouTube");
-
-  return enTrailer?.key || "";
-}
-
-export async function fetchMovieRecommendations(id) {
-  const res = await fetch(
-    `${apiBase}${id}/recommendations?${apiKey}&language=pt-BR&page=1`
+// Single HTTP round-trip fetching detail + videos (PT-BR & EN) + recommendations at once!
+export async function fetchMovieBundle(id, signal) {
+  const data = await fetchJson(
+    `${apiBase}${id}?${apiKey}&language=pt-BR&append_to_response=videos,recommendations&include_video_language=pt,en,null`,
+    signal
   );
-  const data = await res.json();
-  return Array.isArray(data?.results) ? data.results : [];
+
+  return {
+    ...data,
+    trailerKey: pickBestTrailerKey(data.videos?.results),
+    similarMovies: normalizeMovies(data.recommendations?.results, 12),
+  };
 }
 
-export async function searchMovies(query, page = 1) {
+export async function searchMovies(query, page = 1, signal) {
   const term = query?.trim();
   if (!term) {
-    return fetchCategoryMovies("popular", page);
+    return fetchCategoryMovies("popular", page, signal);
   }
   const encoded = encodeURIComponent(term);
-  const res = await fetch(
-    `${apiSearch}?query=${encoded}&${apiKey}&language=pt-BR&page=${page}`
+  const data = await fetchJson(
+    `${apiSearch}?query=${encoded}&${apiKey}&language=pt-BR&page=${page}`,
+    signal
   );
-  return parseJson(res);
+  return {
+    ...data,
+    results: normalizeMovies(data.results),
+  };
 }

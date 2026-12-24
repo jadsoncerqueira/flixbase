@@ -1,13 +1,23 @@
-import { useState } from "react";
-import { querySearchContext } from ".";
+import { useCallback, useState } from "react";
+import PropTypes from "prop-types";
+import { QuerySetterContext, QueryValueContext } from ".";
 
-// eslint-disable-next-line react/prop-types
 export const QuerySearchProvider = ({ children }) => {
-  const [query, setQuery] = useState("");
+  const [query, setQueryState] = useState("");
+
+  const setQuery = useCallback((value) => {
+    setQueryState(value);
+  }, []);
 
   return (
-    <querySearchContext.Provider value={{ query, setQuery }}>
-      {children}
-    </querySearchContext.Provider>
+    <QuerySetterContext.Provider value={setQuery}>
+      <QueryValueContext.Provider value={query}>
+        {children}
+      </QueryValueContext.Provider>
+    </QuerySetterContext.Provider>
   );
+};
+
+QuerySearchProvider.propTypes = {
+  children: PropTypes.node.isRequired,
 };
